@@ -1,0 +1,29 @@
+﻿groups:
+  - name: edxso_alerts
+    rules:
+      - alert: HighApiErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[2m]) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx error rate detected on EDXSO API"
+          description: "API is returning elevated 5xx errors for over 1 minute."
+
+      - alert: VideoGenerationStopped
+        expr: rate(video_jobs_created_total[5m]) == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No video jobs created in 5 minutes (catches broken frontend/localhost:8000 bug)"
+          description: "Zero jobs reached the backend API. Check frontend API URL config."
+
+      - alert: QueueBacklogHigh
+        expr: video_job_queue_length > 20
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis job queue backlog is growing"
+          description: "Over 20 jobs waiting. Scale worker replicas."

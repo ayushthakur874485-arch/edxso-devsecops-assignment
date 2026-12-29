@@ -1,0 +1,46 @@
+﻿name: DevSecOps Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pip-audit
+        run: pip install pip-audit
+      - name: Audit API dependencies
+        run: pip-audit -r api/requirements.txt
+      - name: Audit Worker dependencies
+        run: pip-audit -r worker/requirements.txt
+
+  container-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -t edxso-api:ci ./api
+      - name: Scan API image with Trivy
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: edxso-api:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
